@@ -11,6 +11,7 @@
       <div class="d-grid gap-3 d-md-block mt-4">
         <a href="{% url 'professional_dashboard' %}" class="btn btn-primary btn-lg">Servidores</a>
         <a href="{% url 'student_dashboard' %}" class="btn btn-success btn-lg">Estudantes</a>
+        <a href="{% url 'consultar_documentos' %}" class="btn btn-info btn-lg">Documentos</a>
       </div>
       <div class="mt-4">
         <form method="post" action="{% url 'logout' %}">
@@ -22,4 +23,3 @@
   </div>
 </div>
 {% endblock %}
-

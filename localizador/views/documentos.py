@@ -1,67 +1,75 @@
 import os
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from ..models import (Aluno_Arquivo, Contato, Pendencia, 
-                   Profissional_Arquivo, Contrato, Usuario, 
-                   DocumentoVinculado)
-from ..forms import (AlunoArquivoForm, ContatoForm, PendenciaForm, 
-                  ProfissionalArquivoForm, ContratoForm, UsuarioForm, 
-                  DocumentoVinculadoForm)
-from django.http import HttpResponse
-from fpdf import FPDF
-from django.contrib.contenttypes.models import ContentType # Para GenericForeignKey
-from ..utils import get_numeros_disponiveis, get_next_numero_passivo, release_numero_passivo
 
-@login_required
-def select_category(request):
-    return render(request, 'localizador/select_category.html')
+from ..models import Aluno_Arquivo, DocumentoVinculado, Profissional_Arquivo
 
-# --- View para consulta de documentos --- 
+
 @login_required
 def consultar_documentos_view(request):
-    query = request.GET.get('q', '')
-    alunos_com_docs = []
-    profissionais_com_docs = []
+    """Lista alunos e servidores que possuem documentos anexados (com busca por nome)."""
+    query = request.GET.get('q', '').strip()
 
+    alunos = (
+        Aluno_Arquivo.objects.filter(documentos__isnull=False)
+        .distinct().order_by('nome_aluno').prefetch_related('documentos')
+    )
+    profissionais = (
+        Profissional_Arquivo.objects.filter(documentos__isnull=False)
+        .distinct().order_by('nome_profissional').prefetch_related('documentos')
+    )
     if query:
-        aluno_content_type = ContentType.objects.get_for_model(Aluno_Arquivo)
-        alunos_matches = Aluno_Arquivo.objects.filter(nome_aluno__icontains=query)
-        for aluno in alunos_matches:
-            docs = DocumentoVinculado.objects.filter(content_type=aluno_content_type, object_id=aluno.id_aluno_arquivo)
-            if docs.exists():
-                alunos_com_docs.append({'entidade': aluno, 'documentos': docs, 'tipo': 'Aluno'})
+        alunos = alunos.filter(nome_aluno__icontains=query)
+        profissionais = profissionais.filter(nome_profissional__icontains=query)
 
-        profissional_content_type = ContentType.objects.get_for_model(Profissional_Arquivo)
-        profissionais_matches = Profissional_Arquivo.objects.filter(nome_profissional__icontains=query)
-        for prof in profissionais_matches:
-            docs = DocumentoVinculado.objects.filter(content_type=profissional_content_type, object_id=prof.id_profissional_arquivo)
-            if docs.exists():
-                profissionais_com_docs.append({'entidade': prof, 'documentos': docs, 'tipo': 'Servidor'})
-    
-    # Se não houver query, pode-se listar todos os documentos ou nenhum.
-    # Para este exemplo, vamos listar todos se não houver query, agrupados.
-    else:
-        aluno_content_type = ContentType.objects.get_for_model(Aluno_Arquivo)
-        todos_alunos_com_docs = Aluno_Arquivo.objects.filter(documentos__isnull=False).distinct()
-        for aluno in todos_alunos_com_docs:
-            docs = DocumentoVinculado.objects.filter(content_type=aluno_content_type, object_id=aluno.id_aluno_arquivo)
-            if docs.exists(): # Redundante devido ao filter, mas seguro
-                 alunos_com_docs.append({'entidade': aluno, 'documentos': docs, 'tipo': 'Aluno'})
-        
-        profissional_content_type = ContentType.objects.get_for_model(Profissional_Arquivo)
-        todos_profissionais_com_docs = Profissional_Arquivo.objects.filter(documentos__isnull=False).distinct()
-        for prof in todos_profissionais_com_docs:
-            docs = DocumentoVinculado.objects.filter(content_type=profissional_content_type, object_id=prof.id_profissional_arquivo)
-            if docs.exists():
-                profissionais_com_docs.append({'entidade': prof, 'documentos': docs, 'tipo': 'Servidor'})
-
-    context = {
+    return render(request, 'localizador/consultar_documentos.html', {
         'query': query,
-        'alunos_com_docs': alunos_com_docs,
-        'profissionais_com_docs': profissionais_com_docs,
-        'has_results': bool(alunos_com_docs or profissionais_com_docs or query) # Mostra se houve busca ou se há docs
-    }
-    return render(request, 'localizador/consultar_documentos.html', context)
+        'alunos': alunos,
+        'profissionais': profissionais,
+    })
 
+
+@login_required
+def visualizar_documento_view(request, documento_id):
+    """
+    Entrega o arquivo somente para usuários autenticados.
+    (Os uploads não ficam expostos em uma URL pública /media/.)
+    """
+    documento = get_object_or_404(DocumentoVinculado, pk=documento_id)
+    try:
+        arquivo = documento.arquivo.open('rb')
+    except (FileNotFoundError, ValueError):
+        raise Http404('Arquivo não encontrado.')
+    return FileResponse(
+        arquivo,
+        as_attachment=False,
+        filename=os.path.basename(documento.arquivo.name),
+    )
+
+
+@login_required
+def delete_documento_vinculado_view(request, documento_id):
+    documento = get_object_or_404(DocumentoVinculado, pk=documento_id)
+
+    alvo = documento.content_object
+    if isinstance(alvo, Aluno_Arquivo):
+        cancel_url = reverse('student_personal_data_edit', kwargs={'aluno_id': documento.object_id})
+    elif isinstance(alvo, Profissional_Arquivo):
+        cancel_url = reverse('professional_personal_data_edit',
+                             kwargs={'profissional_id': documento.object_id})
+    else:
+        cancel_url = reverse('select_category')
+
+    if request.method == 'POST':
+        documento.delete()  # o arquivo físico é removido pelo signal post_delete
+        messages.success(request, 'Documento excluído com sucesso!')
+        return redirect(cancel_url)
+
+    return render(request, 'localizador/documento_delete_confirm.html', {
+        'documento': documento,
+        'cancel_url': cancel_url,
+    })

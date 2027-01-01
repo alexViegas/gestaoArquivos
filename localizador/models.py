@@ -1,15 +1,15 @@
-from django.db import models
-from django.db.models.signals import pre_delete
-from django.dispatch import receiver
 from django.contrib.auth.models import AbstractUser
-from django.core.exceptions import ValidationError
-from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
+from django.db.models.signals import post_delete, pre_delete
+from django.dispatch import receiver
 
 from .utils import (
     get_next_numero_passivo,
+    get_numeros_disponiveis,
     release_numero_passivo,
-    get_numeros_disponiveis
 )
 
 
@@ -26,7 +26,9 @@ class Usuario(AbstractUser):
     )
 
     USERNAME_FIELD = 'username'
-    REQUIRED_FIELDS = ['email']
+    # cpf_usuario é único e obrigatório: precisa ser pedido no createsuperuser,
+    # senão o segundo superusuário criado colidiria com o CPF vazio do primeiro.
+    REQUIRED_FIELDS = ['email', 'cpf_usuario']
 
     def __str__(self):
         return self.username
@@ -51,11 +53,74 @@ class NumeroPassivoDisponivel(models.Model):
         return f"{self.numero} - {self.get_tipo_display()}"
 
 
+class LocalizacaoArquivoMixin(models.Model):
+    """
+    Comportamento comum de Aluno_Arquivo e Profissional_Arquivo para o campo
+    ``localizacao_arquivo`` (número da caixa/pasta do arquivo passivo).
+
+    Regras:
+    - sem número informado: reaproveita um número liberado ou usa o próximo sequencial;
+    - número informado: precisa estar disponível (ou ser o próprio número atual);
+    - ao trocar de número, o antigo volta para a lista de disponíveis;
+    - ao excluir o registro, o número volta para a lista de disponíveis.
+
+    Classe abstrata sem campos: não altera o esquema do banco (sem migração).
+    """
+
+    TIPO_NUMERO = None  # 'A' (aluno) ou 'P' (profissional), definido nas subclasses
+
+    class Meta:
+        abstract = True
+
+    def _localizacao_no_banco(self):
+        if not self.pk:
+            return None
+        return (
+            type(self).objects.filter(pk=self.pk)
+            .values_list('localizacao_arquivo', flat=True)
+            .first()
+        )
+
+    def clean(self):
+        super().clean()
+        if self.localizacao_arquivo:
+            validos = set(get_numeros_disponiveis(self.TIPO_NUMERO))
+            atual = self._localizacao_no_banco()
+            if atual:
+                validos.add(atual)  # manter o próprio número é sempre permitido
+            if self.localizacao_arquivo not in validos:
+                raise ValidationError({
+                    "localizacao_arquivo":
+                        "Número inválido. Use apenas número disponível ou o próximo sequencial."
+                })
+
+    def save(self, *args, **kwargs):
+        tipo = self.TIPO_NUMERO
+        with transaction.atomic():
+            antigo = self._localizacao_no_banco()
+
+            if not self.localizacao_arquivo:
+                # mantém o número que já tinha; se não tinha, reserva um novo
+                self.localizacao_arquivo = antigo or get_next_numero_passivo(tipo)
+            else:
+                NumeroPassivoDisponivel.objects.filter(
+                    numero=self.localizacao_arquivo,
+                    tipo=tipo,
+                ).delete()
+
+            if antigo and antigo != self.localizacao_arquivo:
+                release_numero_passivo(antigo, tipo)
+
+            super().save(*args, **kwargs)
+
+
 # =========================
 # PROFISSIONAL
 # =========================
 
-class Profissional_Arquivo(models.Model):
+class Profissional_Arquivo(LocalizacaoArquivoMixin):
+    TIPO_NUMERO = 'P'
+
     id_profissional_arquivo = models.AutoField(primary_key=True)
 
     usuario = models.ForeignKey(
@@ -80,45 +145,10 @@ class Profissional_Arquivo(models.Model):
 
     observacoes = models.TextField(blank=True, null=True)
 
-    def clean(self):
-        if self.localizacao_arquivo:
-            numeros_validos = get_numeros_disponiveis('P')
-            if self.localizacao_arquivo not in numeros_validos:
-                raise ValidationError({
-                    "localizacao_arquivo":
-                        "Número inválido. Use apenas número disponível ou o próximo sequencial."
-                })
-
-    def save(self, *args, **kwargs):
-        from .models import NumeroPassivoDisponivel
-
-        if self.pk:
-        # está editando
-            antigo = Profissional_Arquivo.objects.get(pk=self.pk)
-
-            if antigo.localizacao_arquivo != self.localizacao_arquivo:
-            # devolve número antigo
-                if antigo.localizacao_arquivo:
-                    release_numero_passivo(antigo.localizacao_arquivo, 'P')
-
-                # remove o novo da tabela se estiver lá
-                NumeroPassivoDisponivel.objects.filter(
-                    numero=self.localizacao_arquivo,
-                    tipo='P'
-                ).delete()
-
-        else:
-            # está criando
-            if not self.localizacao_arquivo:
-                self.localizacao_arquivo = get_next_numero_passivo('P')
-            else:
-                NumeroPassivoDisponivel.objects.filter(
-                    numero=self.localizacao_arquivo,
-                    tipo='P'
-                ).delete()
-
-        super().save(*args, **kwargs)
-
+    # Relação reversa (sem coluna no banco): permite .documentos.all(),
+    # filter(documentos__isnull=False), prefetch_related('documentos') e
+    # exclusão em cascata dos documentos ao apagar o profissional.
+    documentos = GenericRelation('DocumentoVinculado')
 
     def __str__(self):
         return self.nome_profissional
@@ -157,7 +187,9 @@ class Contrato(models.Model):
 # ALUNO
 # =========================
 
-class Aluno_Arquivo(models.Model):
+class Aluno_Arquivo(LocalizacaoArquivoMixin):
+    TIPO_NUMERO = 'A'
+
     id_aluno_arquivo = models.AutoField(primary_key=True)
 
     usuario = models.ForeignKey(
@@ -181,44 +213,7 @@ class Aluno_Arquivo(models.Model):
         blank=True
     )
 
-    def clean(self):
-        if self.localizacao_arquivo:
-            numeros_validos = get_numeros_disponiveis('A')
-            if self.localizacao_arquivo not in numeros_validos:
-                raise ValidationError({
-                    "localizacao_arquivo":
-                        "Número inválido. Use apenas número disponível ou o próximo sequencial."
-                })
-
-    def save(self, *args, **kwargs):
-        from .models import NumeroPassivoDisponivel
-
-        if self.pk:
-        # está editando
-            antigo = Aluno_Arquivo.objects.get(pk=self.pk)
-
-            if antigo.localizacao_arquivo != self.localizacao_arquivo:
-            # devolve número antigo
-                if antigo.localizacao_arquivo:
-                    release_numero_passivo(antigo.localizacao_arquivo, 'A')
-
-                # remove o novo da tabela se estiver lá
-                NumeroPassivoDisponivel.objects.filter(
-                    numero=self.localizacao_arquivo,
-                    tipo='A'
-                ).delete()
-
-        else:
-            # está criando
-            if not self.localizacao_arquivo:
-                self.localizacao_arquivo = get_next_numero_passivo('A')
-            else:
-                NumeroPassivoDisponivel.objects.filter(
-                    numero=self.localizacao_arquivo,
-                    tipo='A'
-                ).delete()
-
-        super().save(*args, **kwargs)
+    documentos = GenericRelation('DocumentoVinculado')
 
     def __str__(self):
         return self.nome_aluno
@@ -276,6 +271,7 @@ class Pendencia(models.Model):
 # =========================
 
 def get_upload_path(instance, filename):
+    # Referenciada pela migração 0001: não renomear nem mover.
     return f"{instance.content_type.model}/{instance.object_id}/{filename}"
 
 
@@ -308,5 +304,8 @@ class DocumentoVinculado(models.Model):
         super().save(*args, **kwargs)
 
 
-
-        
+@receiver(post_delete, sender=DocumentoVinculado)
+def documento_vinculado_post_delete(sender, instance, **kwargs):
+    """Remove o arquivo físico sempre que o registro for apagado (inclusive em cascata)."""
+    if instance.arquivo:
+        instance.arquivo.delete(save=False)

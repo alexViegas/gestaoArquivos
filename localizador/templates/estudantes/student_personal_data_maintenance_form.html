@@ -80,7 +80,7 @@
               <td>{{ doc.tipo_arquivo }}</td>
               <td>{{ doc.data_upload|date:"d/m/Y H:i" }}</td>
               <td>
-                <a href="{{ doc.arquivo.url }}" class="btn btn-sm btn-primary" target="_blank">Visualizar</a>
+                <a href="{% url 'view_documento_vinculado' doc.id_documento %}" class="btn btn-sm btn-primary" target="_blank">Visualizar</a>
                 <a href="{% url 'delete_documento_vinculado' doc.id_documento %}" class="btn btn-sm btn-danger">Excluir</a>
               </td>
             </tr>
@@ -107,4 +107,3 @@
   <a href="{% url 'student_personal_data_maintenance_list' %}" class="btn btn-secondary">Voltar à Lista</a>
 </div>
 {% endblock %}
-

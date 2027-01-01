@@ -1,81 +1,20 @@
-from django.db import transaction
-from django.db.models import Max
+"""
+Atalhos de compatibilidade.
 
+A regra de negócio da numeração de arquivos passivos vive em
+``localizador.services.passive_numbers`` (única implementação, com
+``select_for_update``). Este módulo apenas mantém os nomes antigos para que
+models, forms e testes existentes continuem funcionando.
+"""
 
-def get_numeros_disponiveis(tipo):
-    from .models import NumeroPassivoDisponivel, Aluno_Arquivo, Profissional_Arquivo
-    from django.db.models import Max
+from .services.passive_numbers import (
+    listar_numeros_disponiveis as get_numeros_disponiveis,
+    liberar_numero_passivo as release_numero_passivo,
+    reservar_numero_passivo as get_next_numero_passivo,
+)
 
-    numeros_livres = list(
-        NumeroPassivoDisponivel.objects
-        .filter(tipo=tipo)
-        .values_list("numero", flat=True)
-    )
-
-    if tipo == 'A':
-        usados = set(
-            Aluno_Arquivo.objects
-            .exclude(localizacao_arquivo__isnull=True)
-            .values_list("localizacao_arquivo", flat=True)
-        )
-        max_loc = Aluno_Arquivo.objects.aggregate(
-            max_loc=Max("localizacao_arquivo")
-        )["max_loc"]
-    else:
-        usados = set(
-            Profissional_Arquivo.objects
-            .exclude(localizacao_arquivo__isnull=True)
-            .values_list("localizacao_arquivo", flat=True)
-        )
-        max_loc = Profissional_Arquivo.objects.aggregate(
-            max_loc=Max("localizacao_arquivo")
-        )["max_loc"]
-
-    # Remove números que por segurança ainda estejam em uso
-    numeros_livres = [n for n in numeros_livres if n not in usados]
-
-    if numeros_livres:
-        return sorted(numeros_livres)
-
-    # Se não houver livres, oferece apenas o próximo número
-    current_max = max_loc or 0
-    return [current_max + 1]
-
-
-def get_next_numero_passivo(tipo):
-    from .models import NumeroPassivoDisponivel, Aluno_Arquivo, Profissional_Arquivo
-
-    with transaction.atomic():
-        disponivel = (
-            NumeroPassivoDisponivel.objects
-            .select_for_update()
-            .filter(tipo=tipo)
-            .first()
-        )
-
-        if disponivel:
-            numero = disponivel.numero
-            disponivel.delete()
-            return numero
-
-        if tipo == 'A':
-            max_loc = Aluno_Arquivo.objects.aggregate(
-                max_loc=Max("localizacao_arquivo")
-            )["max_loc"]
-        else:
-            max_loc = Profissional_Arquivo.objects.aggregate(
-                max_loc=Max("localizacao_arquivo")
-            )["max_loc"]
-
-        current_max = max_loc or 0
-        return current_max + 1
-
-
-def release_numero_passivo(numero, tipo):
-    from .models import NumeroPassivoDisponivel
-
-    if numero:
-        NumeroPassivoDisponivel.objects.get_or_create(
-            numero=numero,
-            tipo=tipo
-        )
+__all__ = [
+    "get_numeros_disponiveis",
+    "get_next_numero_passivo",
+    "release_numero_passivo",
+]
