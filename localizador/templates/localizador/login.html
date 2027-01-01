@@ -15,7 +15,7 @@
         <h4 class="card-title text-center">Login</h4>
         {% if form.errors %}
           <div class="alert alert-danger" role="alert">
-            Por favor, corrija os erros abaixo.
+            {{ form.non_field_errors.0|default:"Informe usuário e senha." }}
           </div>
         {% endif %}
         <form method="post" action="{% url 'login' %}">
@@ -35,7 +35,7 @@
       </div>
     </div>
     <div class="text-center mt-3">
-        <p>Não tem uma conta? <a href="#">Registre-se</a></p> {# Link de registro pode ser implementado depois #}
+        <p>Não tem uma conta? Peça o cadastro ao administrador do sistema.</p>
     </div>
   </div>
 </div>

@@ -177,7 +177,7 @@ def gerar_capa_profissional(profissional, contratos):
     if contrato_recente:
         admissao = f"ADMISSÃO {contrato_recente.dt_inicial.strftime('%d/%m/%Y')}"
         if contrato_recente.tipo_contrato:
-            tipo = contrato_recente.tipo_contrato.upper()
+            tipo = contrato_recente.tipo_contrato
             admissao += f"; {TIPOS_CONTRATO.get(tipo, tipo)}"
         _bloco_texto(pdf, "", [admissao], tamanho_fonte=8)
 

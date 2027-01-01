@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.db import transaction
 from django.db.models import Max
 
@@ -14,12 +15,11 @@ def validar_tipo(tipo):
 
 
 def _get_model_for_tipo(tipo):
-    from localizador.models import Aluno_Arquivo, Profissional_Arquivo
-
+    # apps.get_model evita importação circular entre os apps.
     validar_tipo(tipo)
     if tipo == TIPO_ALUNO:
-        return Aluno_Arquivo
-    return Profissional_Arquivo
+        return apps.get_model("estudantes", "Aluno_Arquivo")
+    return apps.get_model("profissionais", "Profissional_Arquivo")
 
 
 def _numeros_em_uso(model):

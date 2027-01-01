@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .venv/
 .env
+.chave_desenvolvimento
 
 # Django
 db.sqlite3

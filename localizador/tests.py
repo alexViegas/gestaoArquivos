@@ -2,29 +2,32 @@ import os
 import shutil
 import tempfile
 
+from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .forms import AlunoArquivoForm, ContratoForm
-from .models import (
-    Aluno_Arquivo,
-    Contrato,
-    DocumentoVinculado,
-    NumeroPassivoDisponivel,
-    Profissional_Arquivo,
-    Usuario,
-)
-from .utils import get_numeros_disponiveis, release_numero_passivo
+from documentos.models import DocumentoVinculado
+from estudantes.forms import AlunoArquivoForm
+from estudantes.models import Aluno_Arquivo
+from profissionais.forms import ContratoForm
+from profissionais.models import Contrato, Profissional_Arquivo
+
+from .models import NumeroPassivoDisponivel, Usuario
+from .perfis import ADMINISTRADOR
+from .services.passive_numbers import liberar_numero_passivo, listar_numeros_disponiveis
 
 
-def criar_usuario(username="tester", cpf="000.000.000-00"):
-    return Usuario.objects.create_user(
+def criar_usuario(username="tester", cpf="000.000.000-00", perfil=ADMINISTRADOR):
+    usuario = Usuario.objects.create_user(
         username=username,
         password="senha-segura-123",
         email=f"{username}@example.com",
         cpf_usuario=cpf,
     )
+    if perfil:
+        usuario.groups.add(Group.objects.get(name=perfil))
+    return usuario
 
 
 def criar_aluno(usuario, cod_sistema, **extra):
@@ -45,11 +48,11 @@ class NumeroPassivoUtilsTests(TestCase):
 
     def test_get_numeros_disponiveis_retorna_proximo_quando_nao_ha_livres(self):
         criar_aluno(self.usuario, 1, localizacao_arquivo=1)
-        self.assertEqual(get_numeros_disponiveis("A"), [2])
+        self.assertEqual(listar_numeros_disponiveis("A"), [2])
 
     def test_release_numero_passivo_e_idempotente(self):
-        release_numero_passivo(10, "A")
-        release_numero_passivo(10, "A")
+        liberar_numero_passivo(10, "A")
+        liberar_numero_passivo(10, "A")
         self.assertEqual(
             NumeroPassivoDisponivel.objects.filter(numero=10, tipo="A").count(), 1
         )

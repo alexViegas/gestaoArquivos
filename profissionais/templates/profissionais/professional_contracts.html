@@ -1,0 +1,45 @@
+{% extends 'localizador/base.html' %}
+
+{% block title %}Contratos do Servidor - Gestão de Arquivos Escolares{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Contratos do Servidor</h2>
+  
+  {% include 'localizador/_busca.html' %}
+
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th>Nome do Profissional</th>
+        <th>CPF do Profissional</th>
+        <th>Matrícula</th>
+        <th>Função</th>
+        <th>Data Inicial</th>
+        <th>Data Final</th>
+        <th>Tipo de Contrato</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for contrato in contratos %}
+      <tr>
+        <td>{{ contrato.profissional_arquivo.nome_profissional }}</td>
+        <td>{{ contrato.profissional_arquivo.cpf }}</td>
+        <td>{{ contrato.matricula }}</td>
+        <td>{{ contrato.funcao }}</td>
+        <td>{{ contrato.dt_inicial|date:"d/m/Y" }}</td>
+        <td>{{ contrato.dt_final|date:"d/m/Y"|default:"Sem data final" }}</td>
+        <td>{{ contrato.get_tipo_contrato_display }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7">Nenhum contrato encontrado.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include 'localizador/_paginacao.html' with pagina=contratos %}
+  
+  <a href="{% url 'professional_dashboard' %}" class="btn btn-secondary mt-3">Voltar ao Painel do Servidor</a>
+</div>
+{% endblock %}
