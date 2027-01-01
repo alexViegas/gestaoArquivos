@@ -1,0 +1,6 @@
+Apague estes arquivos do repositório (comandos git):
+
+git rm app.py
+git rm src/main.py
+git rm --cached db.sqlite3        # mantém o arquivo local, mas para de versioná-lo
+git rm -r --cached staticfiles    # é gerado por "collectstatic"

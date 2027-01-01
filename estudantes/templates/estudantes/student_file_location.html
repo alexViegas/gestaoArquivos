@@ -1,0 +1,43 @@
+{% extends 'localizador/base.html' %}
+
+{% block title %}Localização de Arquivo do Estudante - Gestão de Arquivos Escolares{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Localização do Arquivo do Estudante</h2>
+  
+  {% include 'localizador/_busca.html' %}
+
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th>Localização</th>
+        <th>Nome do Aluno</th>
+        <th>CPF</th>
+        <th>Código do Sistema</th>
+        <th>Status</th>
+        <th>Capa</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for aluno in alunos %}
+      <tr>
+        <td>{{ aluno.localizacao_arquivo|default:"N/A" }}</td>
+        <td>{{ aluno.nome_aluno }}</td>
+        <td>{{ aluno.cpf|default:"N/A" }}</td>
+        <td>{{ aluno.cod_sistema }}</td>
+        <td>{{ aluno.get_status_arquivo_aluno_display }}</td>
+        <td><a href="{% url 'generate_student_cover' aluno.id_aluno_arquivo %}" class="btn btn-sm btn-success" target="_blank">Gerar capa</a></td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6">Nenhum aluno encontrado.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include 'localizador/_paginacao.html' with pagina=alunos %}
+  
+  <a href="{% url 'student_dashboard' %}" class="btn btn-secondary mt-3">Voltar ao Painel do Estudante</a>
+</div>
+{% endblock %}

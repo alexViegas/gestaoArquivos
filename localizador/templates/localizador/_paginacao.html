@@ -1,0 +1,16 @@
+{% if pagina.paginator.num_pages > 1 %}
+<nav aria-label="Paginação" class="d-flex align-items-center gap-3 my-3">
+  <ul class="pagination mb-0">
+    {% if pagina.has_previous %}
+    <li class="page-item"><a class="page-link" href="{{ pagina.link_base }}1">Primeira</a></li>
+    <li class="page-item"><a class="page-link" href="{{ pagina.link_base }}{{ pagina.previous_page_number }}">Anterior</a></li>
+    {% endif %}
+    <li class="page-item active" aria-current="page"><span class="page-link">{{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
+    {% if pagina.has_next %}
+    <li class="page-item"><a class="page-link" href="{{ pagina.link_base }}{{ pagina.next_page_number }}">Próxima</a></li>
+    <li class="page-item"><a class="page-link" href="{{ pagina.link_base }}{{ pagina.paginator.num_pages }}">Última</a></li>
+    {% endif %}
+  </ul>
+  <span class="text-muted">{{ pagina.paginator.count }} registros</span>
+</nav>
+{% endif %}

@@ -1,0 +1,41 @@
+{% extends 'localizador/base.html' %}
+
+{% block title %}Pendências do Estudante - Gestão de Arquivos Escolares{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Pendências do Estudante</h2>
+  
+  {% include 'localizador/_busca.html' %}
+
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th>Nome do Aluno</th>
+        <th>CPF do Aluno</th>
+        <th>Tipo de Pendência</th>
+        <th>Descrição</th>
+        <th>Data de Lançamento</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for pendencia in pendencias %}
+      <tr>
+        <td>{{ pendencia.aluno_arquivo.nome_aluno }}</td>
+        <td>{{ pendencia.aluno_arquivo.cpf|default:"N/A" }}</td>
+        <td>{{ pendencia.tipo_pendencia }}</td>
+        <td>{{ pendencia.descricao }}</td>
+        <td>{{ pendencia.dt_lancamento_pendencia|date:"d/m/Y" }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5">Nenhuma pendência encontrada.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include 'localizador/_paginacao.html' with pagina=pendencias %}
+  
+  <a href="{% url 'student_dashboard' %}" class="btn btn-secondary mt-3">Voltar ao Painel do Estudante</a>
+</div>
+{% endblock %}

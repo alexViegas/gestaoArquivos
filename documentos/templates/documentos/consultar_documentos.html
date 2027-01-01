@@ -1,0 +1,53 @@
+{% extends 'localizador/base.html' %}
+
+{% block title %}Consulta de Documentos - Gestão de Arquivos Escolares{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Consulta de Documentos</h2>
+
+  {% include 'localizador/_busca.html' %}
+
+  <h4>Estudantes</h4>
+  {% for aluno in alunos %}
+  <div class="card mb-3">
+    <div class="card-header">
+      {% if perms.estudantes.change_aluno_arquivo %}<a href="{% url 'student_personal_data_edit' aluno.id_aluno_arquivo %}">{{ aluno.nome_aluno }}</a>{% else %}{{ aluno.nome_aluno }}{% endif %}
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for doc in aluno.documentos.all %}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        <span>{{ doc.nome_arquivo }} <small class="text-muted">({{ doc.tipo_arquivo }} - {{ doc.data_upload|date:"d/m/Y H:i" }})</small></span>
+        <a href="{% url 'view_documento_vinculado' doc.id_documento %}" class="btn btn-sm btn-primary" target="_blank">Visualizar</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% empty %}
+  <p class="text-muted">Nenhum documento de estudante encontrado.</p>
+  {% endfor %}
+  {% include 'localizador/_paginacao.html' with pagina=alunos %}
+
+  <h4 class="mt-4">Servidores</h4>
+  {% for profissional in profissionais %}
+  <div class="card mb-3">
+    <div class="card-header">
+      {% if perms.profissionais.change_profissional_arquivo %}<a href="{% url 'professional_personal_data_edit' profissional.id_profissional_arquivo %}">{{ profissional.nome_profissional }}</a>{% else %}{{ profissional.nome_profissional }}{% endif %}
+    </div>
+    <ul class="list-group list-group-flush">
+      {% for doc in profissional.documentos.all %}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        <span>{{ doc.nome_arquivo }} <small class="text-muted">({{ doc.tipo_arquivo }} - {{ doc.data_upload|date:"d/m/Y H:i" }})</small></span>
+        <a href="{% url 'view_documento_vinculado' doc.id_documento %}" class="btn btn-sm btn-primary" target="_blank">Visualizar</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% empty %}
+  <p class="text-muted">Nenhum documento de servidor encontrado.</p>
+  {% endfor %}
+  {% include 'localizador/_paginacao.html' with pagina=profissionais %}
+
+  <a href="{% url 'select_category' %}" class="btn btn-secondary mt-3">Voltar para Seleção de Categoria</a>
+</div>
+{% endblock %}

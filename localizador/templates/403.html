@@ -1,0 +1,11 @@
+{% extends 'localizador/base.html' %}
+
+{% block title %}Acesso não permitido{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+  <h2>Acesso não permitido</h2>
+  <p>O seu perfil não permite esta ação. Se precisar dela, peça ao administrador do sistema.</p>
+  <a href="{% url 'select_category' %}" class="btn btn-secondary">Voltar ao início</a>
+</div>
+{% endblock %}
