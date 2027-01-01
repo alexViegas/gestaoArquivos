@@ -10,6 +10,7 @@ Superusuários têm acesso total e são os únicos que gerenciam usuários.
 
 from functools import wraps
 
+from django.apps import apps as django_apps
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 
@@ -42,24 +43,32 @@ PERFIS = {
 }
 
 
-def criar_perfis(sender, using, **kwargs):
+def criar_perfis(sender, using, apps=django_apps, **kwargs):
     """
-    Roda após cada ``migrate``. Só preenche perfil que ainda não tem nenhuma permissão
-    do app, para não desfazer ajustes feitos depois no /admin/.
+    Roda após cada ``migrate`` e cria os perfis que ainda não existem. Perfil existente
+    nunca é alterado, para não devolver um acesso retirado depois no /admin/.
     """
-    from django.contrib.auth.models import Group, Permission
+    if sender.label != "documentos":
+        return  # o sinal vem uma vez por app; no último, todas as permissões já existem
+    try:
+        Group = apps.get_model("auth", "Group")
+        Permission = apps.get_model("auth", "Permission")
+    except LookupError:
+        return  # "migrate" parcial
 
     for nome, apps_do_perfil in PERFIS.items():
-        modelos = apps_do_perfil.get(sender.label)
-        if not modelos:
-            continue
-        grupo, _ = Group.objects.using(using).get_or_create(name=nome)
-        if grupo.permissions.filter(content_type__app_label=sender.label).exists():
-            continue
-        codigos = [f"{acao}_{modelo}" for modelo, acoes in modelos.items() for acao in acoes]
-        grupo.permissions.add(*Permission.objects.using(using).filter(
-            content_type__app_label=sender.label, codename__in=codigos,
-        ))
+        permissoes = [
+            Permission.objects.using(using).filter(
+                content_type__app_label=app, codename=f"{acao}_{modelo}").first()
+            for app, modelos in apps_do_perfil.items()
+            for modelo, acoes in modelos.items()
+            for acao in acoes
+        ]
+        if None in permissoes:
+            continue  # "migrate" parcial: o perfil é criado quando as permissões existirem
+        grupo, criado = Group.objects.using(using).get_or_create(name=nome)
+        if criado:
+            grupo.permissions.add(*permissoes)
 
 
 def exigir(usuario, permissao):

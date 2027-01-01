@@ -4,6 +4,7 @@ import datetime
 
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db.models import ProtectedError
 from django.test import TestCase
 from django.urls import reverse
@@ -109,6 +110,12 @@ class PerfisTests(TestCase):
             reverse("student_personal_data_edit", kwargs={"aluno_id": self.aluno.pk}),
             {"upload_documento": "1", "arquivo": SimpleUploadedFile("x.pdf", b"%PDF")})
         self.assertEqual(resposta.status_code, 403)
+
+    def test_migrate_nao_devolve_permissoes_retiradas(self):
+        grupo = Group.objects.get(name=SECRETARIA)
+        grupo.permissions.remove(*grupo.permissions.filter(content_type__app_label="documentos"))
+        call_command("migrate", verbosity=0)
+        self.assertFalse(grupo.permissions.filter(content_type__app_label="documentos").exists())
 
     def test_consulta_nao_ve_botoes_de_edicao(self):
         self.client.force_login(criar_usuario("con", "000.000.000-04", perfil=CONSULTA))
