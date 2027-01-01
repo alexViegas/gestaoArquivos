@@ -10,8 +10,6 @@ urlpatterns = [
 
     path('login/', auth_views.LoginView.as_view(template_name='localizador/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
-    path('selecionar_categoria/', estudantes.select_category, name='select_category'),
-    path('selecionar_categoria/', profissionais.select_category, name='select_category'),
     path('selecionar_categoria/', documentos.select_category, name='select_category'),
 
     # Student URLs
@@ -59,7 +57,7 @@ urlpatterns = [
 
     # Exclusão de documentos vinculados (para estudantes e/ou profissionais)
     path('documento/deletar/<int:documento_id>/', estudantes.delete_documento_vinculado_view, name='delete_documento_vinculado'),
-    path('documento/deletar/<int:documento_id>/', profissionais.delete_documento_vinculado_view, name='delete_documento_vinculado'),
+    # path('documento/deletar/<int:documento_id>/', profissionais.delete_documento_vinculado_view, name='delete_documento_vinculado'),
 
 
 ]

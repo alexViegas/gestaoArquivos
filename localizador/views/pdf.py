@@ -206,9 +206,8 @@ def generate_professional_cover_pdf(request, profissional_id):
     pdf.set_xy(0, nome_y_pos)
     pdf.multi_cell(210, line_height, profissional.nome_profissional, 0, 'C')
 
-    pdf_bytes = pdf.output(dest='S')
-    if isinstance(pdf_bytes, bytearray):  
-        pdf_bytes = bytes(pdf_bytes)
-        response = HttpResponse(pdf_bytes, content_type='application/pdf')
-        response['Content-Disposition'] = f'inline; filename="capa_servidor_{profissional.id_profissional_arquivo}.pdf"'
-        return response
+    pdf_bytes = bytes (pdf.output(dest='S'))
+    pdf_bytes = bytes(pdf_bytes)
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="capa_servidor_{profissional.id_profissional_arquivo}.pdf"'
+    return response

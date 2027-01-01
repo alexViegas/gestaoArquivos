@@ -57,16 +57,6 @@ def professional_personal_data_maintenance_view(request, profissional_id=None):
             if form.is_valid():
                 profissional_salvo = form.save(commit=False)
                 
-                if not profissional_instance and not profissional_salvo.localizacao_arquivo:
-                    try:
-                        profissional_salvo.localizacao_arquivo = get_next_numero_passivo('P')
-                    except Exception as e:
-                        messages.error(request, f"Erro ao gerar número de localização: {e}.")
-                        return render(request, 'localizador/professional_personal_data_maintenance_form.html', {'form': form,
-                        'profissional': profissional_instance, 'page_title': page_title, 'button_text': button_text,
-                        'document_form': document_form, 'documents': documents})
-
-
                 if not profissional_instance:
                     try:
                         if request.user.is_authenticated:
